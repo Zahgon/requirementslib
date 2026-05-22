@@ -42,16 +42,6 @@ def reorder_source_keys(data):
 
 
 class PipfileLoader(pipfiles.Pipfile):
-    @classmethod
-    def validate(cls, data):
-        # type: (tomlkit.toml_document.TOMLDocument) -> None
-        for key, klass in pipfiles.PIPFILE_SECTIONS.items():
-            if key not in data or key == "sources":
-                continue
-            try:
-                klass.validate(data[key])
-            except Exception:
-                pass
 
     @classmethod
     def ensure_package_sections(cls, data):
@@ -141,40 +131,11 @@ class Pipfile(ReqLibBaseModel):
         include_private_attributes = True
         # keep_untouched = (cached_property,)
 
-    @validator("path", pre=True, always=True)
-    def _get_path(cls, v):
-        return v or Path(os.curdir).absolute()
 
-    @validator("projectfile", pre=True, always=True)
-    def _get_projectfile(cls, v, values):
-        return v or cls.load_projectfile(os.curdir, create=False)
 
-    @validator("pipfile", pre=True, always=True)
-    def _get_pipfile(cls, v, values):
-        return v or values["projectfile"].model
 
-    @property
-    def root(self):
-        return self.path.parent
 
-    @property
-    def extended_keys(self):
-        return [
-            k
-            for k in itertools.product(
-                ("packages", "dev-packages"), ("", "vcs", "editable")
-            )
-        ]
 
-    def get_deps(self, dev=False, only=True):
-        deps = {}  # type: Dict[Text, Dict[Text, Union[List[Text], Text]]]
-        if dev:
-            deps.update(dict(self.pipfile._data.get("dev-packages", {})))
-            if only:
-                return deps
-        return tomlkit_value_to_python(
-            merge_items([deps, dict(self.pipfile._data.get("packages", {}))])
-        )
 
     def get(self, k):
         return self.__getitem__(k)
@@ -215,19 +176,7 @@ class Pipfile(ReqLibBaseModel):
             retval = getattr(pipfile, k, None)
         return retval
 
-    @property
-    def requires_python(self):
-        # type: () -> bool
-        return getattr(
-            self.pipfile.requires,
-            "python_version",
-            getattr(self.pipfile.requires, "python_full_version", None),
-        )
 
-    @property
-    def allow_prereleases(self):
-        # type: () -> bool
-        return self.pipfile.get("pipenv", {}).get("allow_prereleases", False)
 
     @classmethod
     def read_projectfile(cls, path):
@@ -289,27 +238,8 @@ class Pipfile(ReqLibBaseModel):
         }
         return cls(**creation_args)
 
-    @property
-    def dev_packages(self):
-        # type: () -> List[Requirement]
-        return self.dev_requirements
 
-    @property
-    def packages(self):
-        # type: () -> List[Requirement]
-        return self.requirements
 
-    @property
-    def dev_requirements(self):
-        # type: () -> List[Requirement]
-        if not self._dev_requirements:
-            packages = tomlkit_value_to_python(self.pipfile.get("dev-packages", {}))
-            self._dev_requirements = [
-                Requirement.from_pipfile(k, v)
-                for k, v in packages.items()
-                if v is not None
-            ]
-        return self._dev_requirements
 
     @property
     def requirements(self):

@@ -83,12 +83,6 @@ if os.name == "nt":
     # from click _winconsole.py
     from ctypes import create_unicode_buffer, windll
 
-    def get_long_path(short_path: Text) -> Text:
-        BUFFER_SIZE = 500
-        buffer = create_unicode_buffer(BUFFER_SIZE)
-        get_long_path_name = windll.kernel32.GetLongPathNameW
-        get_long_path_name(short_path, buffer, BUFFER_SIZE)
-        return buffer.value
 
 
 def normalize_path(path: str) -> str:

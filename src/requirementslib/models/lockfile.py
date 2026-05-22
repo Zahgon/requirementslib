@@ -40,13 +40,7 @@ class Lockfile(ReqLibBaseModel):
         include_private_attributes = True
         # keep_untouched = (cached_property,)
 
-    @property
-    def section_keys(self):
-        return set(self.lockfile.keys()) - {"_meta"}
 
-    @property
-    def extended_keys(self):
-        return [k for k in itertools.product(self.section_keys, ["", "vcs", "editable"])]
 
     def get(self, k):
         return self.__getitem__(k)
@@ -90,14 +84,6 @@ class Lockfile(ReqLibBaseModel):
             return retval
         return super(Lockfile, self).__getattribute__(k, *args, **kwargs)
 
-    def get_deps(self, dev=False, only=True):
-        deps = {}
-        if dev:
-            deps.update(self.develop._data)
-            if only:
-                return deps
-        deps = merge_items([deps, self.default._data])
-        return deps
 
     @classmethod
     def read_projectfile(cls, path):
@@ -145,37 +131,6 @@ class Lockfile(ReqLibBaseModel):
                 projectfile.model = lockfiles.Lockfile.load(f)
         return projectfile
 
-    @classmethod
-    def from_data(
-        cls, path: Optional[str], data: Optional[Dict], meta_from_project: bool = True
-    ) -> "Lockfile":
-        if path is None:
-            raise MissingParameter("path")
-        if data is None:
-            raise MissingParameter("data")
-        if not isinstance(data, dict):
-            raise TypeError("Expecting a dictionary for parameter 'data'")
-        path = os.path.abspath(str(path))
-        if os.path.isdir(path):
-            project_path = path
-        elif not os.path.isdir(path) and os.path.isdir(os.path.dirname(path)):
-            project_path = os.path.dirname(path)
-        pipfile_path = os.path.join(project_path, "Pipfile")
-        lockfile_path = os.path.join(project_path, "Pipfile.lock")
-        if meta_from_project:
-            lockfile = cls.lockfile_from_pipfile(pipfile_path)
-            lockfile.update(data)
-        else:
-            lockfile = lockfiles.Lockfile(data)
-        projectfile = ProjectFile(
-            line_ending=DEFAULT_NEWLINES, location=lockfile_path, model=lockfile
-        )
-        return cls(
-            projectfile=projectfile,
-            lockfile=lockfile,
-            newlines=projectfile.line_ending,
-            path=Path(projectfile.location),
-        )
 
     @classmethod
     def load(cls, path: Optional[str], create: bool = True) -> "Lockfile":
@@ -204,56 +159,9 @@ class Lockfile(ReqLibBaseModel):
     def create(cls, path: Optional[str], create: bool = True) -> "Lockfile":
         return cls.load(path, create=create)
 
-    def get_section(self, name: str) -> Optional[Dict]:
-        return self.lockfile.get(name)
 
-    @property
-    def develop(self) -> Dict:
-        return self.lockfile.develop
 
-    @property
-    def default(self) -> Dict:
-        return self.lockfile.default
 
-    def get_requirements(
-        self, dev: bool = True, only: bool = False, categories: Optional[List[str]] = None
-    ) -> Iterator[Requirement]:
-        if categories:
-            deps = {}
-            for category in categories:
-                if category == "packages":
-                    category = "default"
-                elif category == "dev-packages":
-                    category = "develop"
-                try:
-                    category_deps = self[category]
-                except KeyError:
-                    category_deps = {}
-                    self.lockfile[category] = category_deps
-                deps = merge_items([deps, category_deps])
-        else:
-            deps = self.get_deps(dev=dev, only=only)
-        for k, v in deps.items():
-            yield Requirement.from_pipfile(k, v)
 
-    def requirements_list(self, category: str) -> List[Dict]:
-        if self.lockfile.get(category):
-            return [
-                {name: entry._data} for name, entry in self.lockfile[category].items()
-            ]
-        return []
 
-    def as_requirements(self, category: str, include_hashes: bool = False) -> List[str]:
-        lines = []
-        section = list(self.get_requirements(categories=[category]))
-        for req in section:
-            kwargs = {"include_hashes": include_hashes}
-            if req.editable:
-                kwargs["include_markers"] = False
-            r = req.as_line(**kwargs)
-            lines.append(r.strip())
-        return lines
 
-    def write(self) -> None:
-        self.projectfile.model = copy.deepcopy(self.lockfile)
-        self.projectfile.write()

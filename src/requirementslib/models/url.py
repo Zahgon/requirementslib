@@ -95,66 +95,8 @@ class URI(ReqLibBaseModel):
         self._parse_query()
         self._parse_fragment()
 
-    def _parse_query(self) -> None:
-        query = self.query if self.query is not None else ""
-        query_dict = dict()
-        queries = query.split("&")
-        query_items = []
-        subdirectory = self.subdirectory if self.subdirectory else None
-        for q in queries:
-            key, _, val = q.partition("=")
-            val = unquote_plus(val)
-            if key == "subdirectory" and not subdirectory:
-                subdirectory = val
-            else:
-                query_items.append((key, val))
-        query_dict.update(query_items)
-        self.query_dict = query_dict
-        self.subdirectory = subdirectory
-        self.query = query
 
-    def _parse_fragment(self) -> None:
-        subdirectory = self.subdirectory if self.subdirectory else ""
-        fragment = self.fragment if self.fragment else ""
-        if self.fragment is None:
-            return self
-        fragments = self.fragment.split("&")
-        fragment_items = {}
-        name = self.name if self.name else ""
-        extras = self.extras
-        for q in fragments:
-            key, _, val = q.partition("=")
-            val = unquote_plus(val)
-            fragment_items[key] = val
-            if key == "egg":
-                from .utils import parse_extras_str
 
-                name, stripped_extras = _strip_extras(val)
-                if stripped_extras:
-                    extras = tuple(parse_extras_str(stripped_extras))
-            elif key == "subdirectory":
-                subdirectory = val
-        self.name = name
-        self.extras = extras
-        self.subdirectory = subdirectory
-        self.fragment = fragment
-        self._fragment_dict = fragment_items
-
-    def _parse_auth(self) -> None:
-        if self.auth:
-            username, _, password = self.auth.partition(":")
-            username_is_quoted, password_is_quoted = False, False
-            quoted_username, quoted_password = "", ""
-            if password:
-                quoted_password = quote(password)
-                password_is_quoted = quoted_password != password
-            if username:
-                quoted_username = quote(username)
-                username_is_quoted = quoted_username != username
-            self.username = quoted_username
-            self.password = quoted_password
-            self._username_is_quoted = username_is_quoted
-            self._password_is_quoted = password_is_quoted
 
     def get_password(self, unquote=False, include_token=True) -> str:
         password = self.password if self.password else ""
@@ -323,116 +265,19 @@ class URI(ReqLibBaseModel):
             path = "{path}@{self.ref}".format(path=path, self=self)
         return "{host}{path}".format(host=host, path=path)
 
-    @property
-    def hidden_auth(self):
-        # type: () -> str
-        auth = ""
-        if self.username and self.password:
-            password = "****"
-            username = self.get_username(unquote=True)
-            auth = "{username}:{password}".format(username=username, password=password)
-        elif self.username and not self.password:
-            auth = "****"
-        return auth
 
-    @property
-    def name_with_extras(self):
-        # type: () -> str
-        from .utils import extras_to_string
 
-        if not self.name:
-            return ""
-        extras = extras_to_string(self.extras)
-        return "{self.name}{extras}".format(self=self, extras=extras)
 
-    @property
-    def as_link(self):
-        # type: () -> Link
-        link = Link(self.to_string(escape_password=False, strip_ssh=False, direct=False))
-        return link
 
-    @property
-    def bare_url(self):
-        # type: () -> str
-        return self.to_string(
-            escape_password=False,
-            strip_ssh=self.is_implicit_ssh,
-            direct=False,
-            strip_name=True,
-            strip_ref=True,
-            strip_subdir=True,
-        )
 
-    @property
-    def url_without_fragment_or_ref(self):
-        # type: () -> str
-        return self.to_string(
-            escape_password=False,
-            strip_ssh=self.is_implicit_ssh,
-            direct=False,
-            strip_name=True,
-            strip_ref=True,
-        )
 
-    @property
-    def url_without_fragment(self):
-        # type: () -> str
-        return self.to_string(
-            escape_password=False,
-            strip_ssh=self.is_implicit_ssh,
-            direct=False,
-            strip_name=True,
-        )
 
-    @property
-    def url_without_ref(self):
-        # type: () -> str
-        return self.to_string(
-            escape_password=False,
-            strip_ssh=self.is_implicit_ssh,
-            direct=False,
-            strip_ref=True,
-        )
 
-    @property
-    def base_url(self):
-        # type: () -> str
-        return self.to_string(
-            escape_password=False,
-            strip_ssh=self.is_implicit_ssh,
-            direct=False,
-            unquote=False,
-        )
 
-    @property
-    def full_url(self):
-        # type: () -> str
-        return self.to_string(escape_password=False, strip_ssh=False, direct=False)
 
-    @property
-    def secret(self):
-        # type: () -> str
-        return self.full_url
 
-    @property
-    def safe_string(self):
-        # type: () -> str
-        return self.to_string(escape_password=True, unquote=True)
 
-    @property
-    def unsafe_string(self):
-        # type: () -> str
-        return self.to_string(escape_password=False, unquote=True)
 
-    @property
-    def uri_escape(self):
-        # type: () -> str
-        return self.to_string(escape_password=False, unquote=False)
-
-    @property
-    def is_installable(self):
-        # type: () -> bool
-        return self.is_file_url and is_installable_file(self.bare_url)
 
     @property
     def is_vcs(self):

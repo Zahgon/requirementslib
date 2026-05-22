@@ -66,11 +66,7 @@ _setup_distribution = None
 
 def pep517_subprocess_runner(cmd, cwd=None, extra_environ=None) -> None:
     """The default method of calling the wrapper subprocess."""
-    env = os.environ.copy()
-    if extra_environ:
-        env.update(extra_environ)
-
-    sp.run(cmd, cwd=cwd, env=env, stdout=sp.PIPE, stderr=sp.STDOUT)
+    pass
 
 
 class BuildEnv(envbuild.BuildEnvironment):
@@ -101,16 +97,6 @@ class HookCaller(wrappers.Pep517HookCaller):
         self.backend_path = backend_path
 
 
-def get_value_from_tuple(value, value_type):
-    try:
-        import winreg
-    except ImportError:
-        import _winreg as winreg
-    if value_type in (winreg.REG_SZ, winreg.REG_EXPAND_SZ):
-        if "\0" in value:
-            return value[: value.index("\0")]
-        return value
-    return None
 
 
 def is_readonly_path(fn: os.PathLike) -> bool:
@@ -119,119 +105,21 @@ def is_readonly_path(fn: os.PathLike) -> bool:
     permissions check is `bool(path.stat & stat.s_iread)` or `not
     os.access(path, os.w_ok)`
     """
-    if os.path.exists(fn):
-        file_stat = os.stat(fn).st_mode
-        return not bool(file_stat & stat.s_iwrite) or not os.access(fn, os.w_ok)
-    return False
+    pass
 
 
-def query_registry_value(root, key_name, value):
-    try:
-        import winreg
-    except ImportError:
-        import _winreg as winreg
-    try:
-        with winreg.OpenKeyEx(root, key_name, 0, winreg.KEY_READ) as key:
-            return get_value_from_tuple(*winreg.QueryValueEx(key, value))
-    except OSError:
-        return None
 
 
-def _find_icacls_exe():
-    if os.name == "nt":
-        paths = [
-            os.path.expandvars(r"%windir%\{0}").format(subdir)
-            for subdir in ("system32", "SysWOW64")
-        ]
-        for path in paths:
-            icacls_path = next(
-                iter(fn for fn in os.listdir(path) if fn.lower() == "icacls.exe"), None
-            )
-            if icacls_path is not None:
-                icacls_path = os.path.join(path, icacls_path)
-                return icacls_path
-    return None
 
 
-def _walk_for_powershell(directory):
-    for _, dirs, files in os.walk(directory):
-        powershell = next(
-            iter(fn for fn in files if fn.lower() == "powershell.exe"), None
-        )
-        if powershell is not None:
-            return os.path.join(directory, powershell)
-        for subdir in dirs:
-            powershell = _walk_for_powershell(os.path.join(directory, subdir))
-            if powershell:
-                return powershell
-    return None
 
 
-def _get_powershell_path():
-    paths = [
-        os.path.expandvars(r"%windir%\{0}\WindowsPowerShell").format(subdir)
-        for subdir in ("SysWOW64", "system32")
-    ]
-    powershell_path = next(iter(_walk_for_powershell(pth) for pth in paths), None)
-    if not powershell_path:
-        powershell_path = sp.run(["where", "powershell"])
-    if powershell_path.stdout:
-        return powershell_path.stdout.strip()
 
 
-def _get_sid_with_powershell():
-    powershell_path = _get_powershell_path()
-    if not powershell_path:
-        return None
-    args = [
-        powershell_path,
-        "-ExecutionPolicy",
-        "Bypass",
-        "-Command",
-        "Invoke-Expression '[System.Security.Principal.WindowsIdentity]::GetCurrent().user | Write-Host'",
-    ]
-    sid = sp.run(args, capture_output=True)
-    return sid.stdout.strip()
 
 
-def _get_sid_from_registry():
-    try:
-        import winreg
-    except ImportError:
-        import _winreg as winreg
-    var_names = ("%USERPROFILE%", "%HOME%")
-    current_user_home = next(iter(os.path.expandvars(v) for v in var_names if v), None)
-    root, subkey = (
-        winreg.HKEY_LOCAL_MACHINE,
-        r"Software\Microsoft\Windows NT\CurrentVersion\ProfileList",
-    )
-    subkey_names = []
-    value = None
-    matching_key = None
-    try:
-        with winreg.OpenKeyEx(root, subkey, 0, winreg.KEY_READ) as key:
-            for i in count():
-                key_name = winreg.EnumKey(key, i)
-                subkey_names.append(key_name)
-                value = query_registry_value(
-                    root, r"{0}\{1}".format(subkey, key_name), "ProfileImagePath"
-                )
-                if value and value.lower() == current_user_home.lower():
-                    matching_key = key_name
-                    break
-    except OSError:
-        pass
-    if matching_key is not None:
-        return matching_key
 
 
-def _get_current_user():
-    fns = (_get_sid_from_registry, _get_sid_with_powershell)
-    for fn in fns:
-        result = fn()
-        if result:
-            return result
-    return None
 
 
 def _wait_for_files(path):  # pragma: no cover
@@ -241,29 +129,7 @@ def _wait_for_files(path):  # pragma: no cover
     :return: A list of remaining paths or None
     :rtype: Optional[List[str]]
     """
-    timeout = 0.001
-    remaining = []
-    while timeout < 1.0:
-        remaining = []
-        if os.path.isdir(path):
-            L = os.listdir(path)
-            for target in L:
-                _remaining = _wait_for_files(target)
-                if _remaining:
-                    remaining.extend(_remaining)
-            continue
-        try:
-            os.unlink(path)
-        except FileNotFoundError as e:
-            if e.errno == errno.ENOENT:
-                return
-        except (OSError, IOError, PermissionError):  # noqa:B014
-            time.sleep(timeout)
-            timeout *= 2
-            remaining.append(path)
-        else:
-            return
-    return remaining
+    pass
 
 
 def set_write_bit(fn: str) -> None:
@@ -273,55 +139,7 @@ def set_write_bit(fn: str) -> None:
     :param str fn: The target filename or path
     :return: None
     """
-    if not os.path.exists(fn):
-        return
-    file_stat = os.stat(fn).st_mode
-    os.chmod(fn, file_stat | stat.S_IRWXU | stat.S_IRWXG | stat.S_IRWXO)
-    if os.name == "nt":
-        user_sid = _get_current_user()
-        icacls_exe = _find_icacls_exe() or "icacls"
-
-        if user_sid:
-            c = sp.run(
-                [
-                    icacls_exe,
-                    "''{}''".format(fn),
-                    "/grant",
-                    "{}:WD".format(user_sid),
-                    "/T",
-                    "/C",
-                    "/Q",
-                ],
-                capture_output=True,
-                # 2020-06-12 Yukihiko Shinoda
-                # There are 3 way to get system default encoding in Stack Overflow.
-                # see: https://stackoverflow.com/questions/37506535/how-to-get-the-system-default-encoding-in-python-2-x
-                # I investigated these way by using Shift-JIS Windows.
-                # >>> import locale
-                # >>> locale.getpreferredencoding()
-                # "cp932" (Shift-JIS)
-                # >>> import sys
-                # >>> sys.getdefaultencoding()
-                # "utf-8"
-                # >>> sys.stdout.encoding
-                # "UTF8"
-                encoding=locale.getpreferredencoding(),
-            )
-            if not c.err and c.returncode == 0:
-                return
-
-    if not os.path.isdir(fn):
-        for path in [fn, os.path.dirname(fn)]:
-            try:
-                os.chflags(path, 0)
-            except AttributeError:
-                pass
-        return None
-    for root, dirs, files in os.walk(fn, topdown=False):
-        for dir_ in [os.path.join(root, d) for d in dirs]:
-            set_write_bit(dir_)
-        for file_ in [os.path.join(root, f) for f in files]:
-            set_write_bit(file_)
+    pass
 
 
 def make_base_requirements(reqs) -> Tuple:
@@ -351,54 +169,7 @@ def handle_remove_readonly(func, path, exc):
     This function will call check :func:`is_readonly_path` before attempting to call
     :func:`set_write_bit` on the target path and try again.
     """
-
-    PERM_ERRORS = (errno.EACCES, errno.EPERM, errno.ENOENT)
-    default_warning_message = "Unable to remove file due to permissions restriction: {!r}"
-    # split the initial exception out into its type, exception, and traceback
-    exc_type, exc_exception, exc_tb = exc
-    if is_readonly_path(path):
-        # Apply write permission and call original function
-        set_write_bit(path)
-        try:
-            func(path)
-        except (  # noqa:B014
-            OSError,
-            IOError,
-            FileNotFoundError,
-            PermissionError,
-        ) as e:  # pragma: no cover
-            if e.errno in PERM_ERRORS:
-                if e.errno == errno.ENOENT:
-                    return
-                remaining = None
-                if os.path.isdir(path):
-                    remaining = _wait_for_files(path)
-                if remaining:
-                    warnings.warn(
-                        default_warning_message.format(path),
-                        ResourceWarning,
-                        stacklevel=2,
-                    )
-                else:
-                    func(path, ignore_errors=True)
-                return
-
-    if exc_exception.errno in PERM_ERRORS:
-        set_write_bit(path)
-        remaining = _wait_for_files(path)
-        try:
-            func(path)
-        except (OSError, IOError, FileNotFoundError, PermissionError) as e:  # noqa:B014
-            if e.errno in PERM_ERRORS:
-                if e.errno != errno.ENOENT:  # File still exists
-                    warnings.warn(
-                        default_warning_message.format(path),
-                        ResourceWarning,
-                        stacklevel=2,
-                    )
-            return
-    else:
-        raise exc_exception
+    pass
 
 
 def rmtree(
@@ -428,11 +199,6 @@ def rmtree(
             raise
 
 
-def suppress_unparsable(func, *args, **kwargs):
-    try:
-        return func(*args, **kwargs)
-    except Unparsable:
-        return None
 
 
 class Unparsable(ValueError):
@@ -588,193 +354,12 @@ class SetupReader:
 
         return None, None
 
-    @classmethod
-    def _find_install_requires(cls, call: ast.Call, body: "Iterable[Any]") -> "List[str]":
-        value = cls._find_in_call(call, "install_requires")
-        if value is None:
-            # Trying to find in kwargs
-            kwargs = cls._find_call_kwargs(call)
 
-            if kwargs is None:
-                return []
 
-            if not isinstance(kwargs, ast.Name):
-                raise Unparsable()
 
-            variable = cls._find_variable_in_body(body, kwargs.id)
-            if not isinstance(variable, (ast.Dict, ast.Call)):
-                raise Unparsable()
 
-            if isinstance(variable, ast.Call):
-                if not isinstance(variable.func, ast.Name):
-                    raise Unparsable()
 
-                if variable.func.id != "dict":
-                    raise Unparsable()
 
-                value = cls._find_in_call(variable, "install_requires")
-            else:
-                value = cls._find_in_dict(variable, "install_requires")
-
-        if value is None:
-            return []
-
-        if isinstance(value, ast.List):
-            return [el.s for el in value.elts]
-        elif isinstance(value, ast.Name):
-            variable = cls._find_variable_in_body(body, value.id)
-
-            if variable is not None and isinstance(variable, ast.List):
-                return [el.s for el in variable.elts]
-
-        raise Unparsable()
-
-    @classmethod
-    def _find_extras_require(
-        cls, call: ast.Call, body: "Iterable[Any]"
-    ) -> "Dict[str, List[str]]":
-        extras_require: "Dict[str, List[str]]" = {}
-        value = cls._find_in_call(call, "extras_require")
-        if value is None:
-            # Trying to find in kwargs
-            kwargs = cls._find_call_kwargs(call)
-
-            if kwargs is None:
-                return extras_require
-
-            if not isinstance(kwargs, ast.Name):
-                raise Unparsable()
-
-            variable = cls._find_variable_in_body(body, kwargs.id)
-            if not isinstance(variable, (ast.Dict, ast.Call)):
-                raise Unparsable()
-
-            if isinstance(variable, ast.Call):
-                if not isinstance(variable.func, ast.Name):
-                    raise Unparsable()
-
-                if variable.func.id != "dict":
-                    raise Unparsable()
-
-                value = cls._find_in_call(variable, "extras_require")
-            else:
-                value = cls._find_in_dict(variable, "extras_require")
-
-        if value is None:
-            return extras_require
-
-        if isinstance(value, ast.Dict):
-            for key, val in zip(value.keys, value.values):
-                if isinstance(val, ast.Name):
-                    val = cls._find_variable_in_body(body, val.id)
-
-                if isinstance(val, ast.List):
-                    extras_require[key.s] = [e.s for e in val.elts]
-                else:
-                    raise Unparsable()
-        elif isinstance(value, ast.Name):
-            variable = cls._find_variable_in_body(body, value.id)
-
-            if variable is None or not isinstance(variable, ast.Dict):
-                raise Unparsable()
-
-            for key, val in zip(variable.keys, variable.values):
-                if isinstance(val, ast.Name):
-                    val = cls._find_variable_in_body(body, val.id)
-
-                if isinstance(val, ast.List):
-                    extras_require[key.s] = [e.s for e in val.elts]
-                else:
-                    raise Unparsable()
-        else:
-            raise Unparsable()
-
-        return extras_require
-
-    @classmethod
-    def _find_single_string(
-        cls, call: ast.Call, body: "List[Any]", name: str
-    ) -> "Optional[str]":
-        value = cls._find_in_call(call, name)
-        if value is None:
-            # Trying to find in kwargs
-            kwargs = cls._find_call_kwargs(call)
-            if kwargs is None:
-                return None
-
-            if not isinstance(kwargs, ast.Name):
-                raise Unparsable()
-
-            variable = cls._find_variable_in_body(body, kwargs.id)
-            if not isinstance(variable, (ast.Dict, ast.Call)):
-                raise Unparsable()
-
-            if isinstance(variable, ast.Call):
-                if not isinstance(variable.func, ast.Name):
-                    raise Unparsable()
-
-                if variable.func.id != "dict":
-                    raise Unparsable()
-
-                value = cls._find_in_call(variable, name)
-            else:
-                value = cls._find_in_dict(variable, name)
-
-        if value is None:
-            return None
-
-        if isinstance(value, ast.Str):
-            return value.s
-        elif isinstance(value, ast.Name):
-            variable = cls._find_variable_in_body(body, value.id)
-
-            if variable is not None and isinstance(variable, ast.Str):
-                return variable.s
-
-        raise Unparsable()
-
-    @staticmethod
-    def _find_in_call(call: ast.Call, name: str) -> "Optional[Any]":
-        for keyword in call.keywords:
-            if keyword.arg == name:
-                return keyword.value
-        return None
-
-    @staticmethod
-    def _find_call_kwargs(call: ast.Call) -> "Optional[Any]":
-        kwargs = None
-        for keyword in call.keywords:
-            if keyword.arg is None:
-                kwargs = keyword.value
-
-        return kwargs
-
-    @staticmethod
-    def _find_variable_in_body(body: "Iterable[Any]", name: str) -> "Optional[Any]":
-        for elem in body:
-
-            if not isinstance(elem, (ast.Assign, ast.AnnAssign)):
-                continue
-
-            if isinstance(elem, ast.AnnAssign):
-                if not isinstance(elem.target, ast.Name):
-                    continue
-                if elem.value and elem.target.id == name:
-                    return elem.value
-            else:
-                for target in elem.targets:
-                    if not isinstance(target, ast.Name):
-                        continue
-                    if target.id == name:
-                        return elem.value
-        return None
-
-    @staticmethod
-    def _find_in_dict(dict_: ast.Dict, name: str) -> "Optional[Any]":
-        for key, val in zip(dict_.keys, dict_.values):
-            if isinstance(key, ast.Str) and key.s == name:
-                return val
-        return None
 
 
 def setuptools_parse_setup_cfg(path):
@@ -863,16 +448,6 @@ def ensure_reqs(reqs):
     return new_reqs
 
 
-def any_valid_values(data: "Dict[str, Any]", fields: "Iterable[str]") -> bool:
-    def is_valid(value: "Any") -> bool:
-        if isinstance(value, (list, tuple)):
-            return all(map(is_valid, value))
-        elif isinstance(value, dict):
-            return all(map(is_valid, value.values()))
-        return isinstance(value, str)
-
-    fields = [field for field in fields if field in data]
-    return fields and all(is_valid(data[field]) for field in fields)
 
 
 def _prepare_wheel_building_kwargs(
@@ -1192,8 +767,6 @@ class BaseRequirement(ReqLibBaseModel):
     def as_dict(self) -> Dict[str, Optional[Requirement]]:
         return {self.name: self.requirement}
 
-    def as_tuple(self) -> Tuple[str, Optional[Requirement]]:
-        return (self.name, self.requirement)
 
     @classmethod
     @lru_cache()
@@ -1288,44 +861,8 @@ class SetupInfo(ReqLibBaseModel):
             self._requirements = ()
         return {req.name: req.requirement for req in self._requirements}
 
-    @cached_property
-    def extras(self) -> Dict[str, Optional[Any]]:
-        if self._extras_requirements is None:
-            self._extras_requirements = ()
-        extras_dict = {}
-        extras = set(self._extras_requirements)
-        for section, deps in extras:
-            if isinstance(deps, BaseRequirement):
-                extras_dict[section] = deps.requirement
-            elif isinstance(deps, (list, tuple)):
-                extras_dict[section] = [d.requirement for d in deps]
-        return extras_dict
 
-    @property
-    def version(self) -> Optional[str]:
-        if not self._version:
-            info = self.as_dict()
-            self._version = info.get("version", None)
-        return self._version
 
-    @property
-    def egg_base(self) -> str:
-        base = None  # type: Optional[str]
-        if self.setup_py.exists():
-            base = self.setup_py.parent
-        elif self.pyproject.exists():
-            base = self.pyproject.parent
-        elif self.setup_cfg.exists():
-            base = self.setup_cfg.parent
-        if base is None:
-            base = Path(self.base_dir)
-        if base is None:
-            base = Path(self.extra_kwargs["src_dir"])
-        egg_base = base.joinpath("reqlib-metadata")
-        if not egg_base.exists():
-            atexit.register(rmtree, egg_base.as_posix())
-        egg_base.mkdir(parents=True, exist_ok=True)
-        return egg_base.as_posix()
 
     def update_from_dict(self, metadata: Dict[str, Any]) -> None:
         name = metadata.get("name", self.name)
@@ -1371,15 +908,6 @@ class SetupInfo(ReqLibBaseModel):
         )
         self._requirements = requirements
 
-    def get_extras_from_ireq(self) -> None:
-        if self.ireq and self.ireq.extras:
-            for extra in self.ireq.extras:
-                if extra in self.extras:
-                    extras = make_base_requirements(self.extras[extra])
-                    self._requirements = self._requirements + extras
-                else:
-                    extras = tuple(make_base_requirements(extra))
-                    self._extras_requirements += (extra, extras)
 
     def parse_setup_cfg(self) -> Dict[str, Any]:
         if self.setup_cfg is not None and self.setup_cfg.exists():
@@ -1413,11 +941,6 @@ class SetupInfo(ReqLibBaseModel):
                     self.populate_metadata(dist)
                 self._ran_setup = True
 
-    @property
-    def pep517_config(self) -> Dict[str, Any]:
-        config = {}
-        config.setdefault("--global-option", [])
-        return config
 
     def build_wheel(self) -> str:
         need_delete = False

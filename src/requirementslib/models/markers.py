@@ -36,15 +36,7 @@ class PipenvMarkers(BaseModel):
     implementation_name: Optional[str] = None
     implementation_version: Optional[str] = None
 
-    @property
-    def line_part(self):
-        return " and ".join(
-            ["{0} {1}".format(k, v) for k, v in self.dict().items() if v is not None]
-        )
 
-    @property
-    def pipfile_part(self):
-        return {"markers": self.as_line}
 
     @classmethod
     def make_marker(cls, marker_string):
@@ -212,13 +204,6 @@ def normalize_specifier_set(specs):
 
 # TODO: Check if this is used by anything public otherwise make it private
 # And rename it to something meaningful
-def get_sorted_version_string(version_set):
-    # type: (Set[AnyStr]) -> AnyStr
-    version_list = sorted(
-        "{0}".format(_format_version(version)) for version in version_set
-    )
-    version = ", ".join(version_list)
-    return version
 
 
 # TODO: Rename this to something meaningful
@@ -269,17 +254,6 @@ def cleanup_pyspecs(specs, joiner="or"):
 
 
 # TODO: Rename this to something meaningful
-def fix_version_tuple(version_tuple):
-    # type: (Tuple[AnyStr, AnyStr]) -> Tuple[AnyStr, AnyStr]
-    op, version = version_tuple
-    max_major = max(MAX_VERSIONS.keys())
-    if version[0] > max_major:
-        return (op, (max_major, MAX_VERSIONS[max_major]))
-    max_allowed = MAX_VERSIONS[version[0]]
-    if op == "<" and version[1] > max_allowed and version[1] - 1 <= max_allowed:
-        op = "<="
-        version = (version[0], version[1] - 1)
-    return (op, version)
 
 
 def _ensure_marker(marker):
@@ -299,12 +273,9 @@ def gen_marker(mkr):
 
 def _strip_extra(elements):
     """Remove the "extra == ..." operands from the list."""
+    pass
 
-    return _strip_marker_elem("extra", elements)
 
-
-def _strip_pyversion(elements):
-    return _strip_marker_elem("python_version", elements)
 
 
 def _strip_marker_elem(elem_name, elements):
@@ -316,27 +287,7 @@ def _strip_marker_elem(elem_name, elements):
     we can simply remove the operand and the "and" operator associated
     with it.
     """
-
-    extra_indexes = []
-    preceding_operators = ["and"] if elem_name == "extra" else ["and", "or"]
-    for i, element in enumerate(elements):
-        if isinstance(element, list):
-            cancelled = _strip_marker_elem(elem_name, element)
-            if cancelled:
-                extra_indexes.append(i)
-        elif isinstance(element, tuple) and element[0].value == elem_name:
-            extra_indexes.append(i)
-    for i in reversed(extra_indexes):
-        del elements[i]
-        if i > 0 and elements[i - 1] in preceding_operators:
-            # Remove the "and" before it.
-            del elements[i - 1]
-        elif elements:
-            # This shouldn't ever happen, but is included for completeness.
-            # If there is not an "and" before this element, try to remove the
-            # operator after it.
-            del elements[0]
-    return not elements
+    pass
 
 
 def _get_stripped_marker(marker, strip_func):
@@ -398,23 +349,10 @@ def _markers_collect_pyversions(markers, collection):
         collection.extend(local_collection)
 
 
-def _markers_contains_extra(markers):
-    # Optimization: the marker element is usually appended at the end.
-    return _markers_contains_key(markers, "extra")
 
 
-def _markers_contains_pyversion(markers):
-    return _markers_contains_key(markers, "python_version")
 
 
-def _markers_contains_key(markers, key):
-    for element in reversed(markers):
-        if isinstance(element, tuple) and element[0].value == key:
-            return True
-        elif isinstance(element, list):
-            if _markers_contains_key(element, key):
-                return True
-    return False
 
 
 def get_contained_extras(marker):
@@ -462,19 +400,12 @@ def get_contained_pyversions(marker):
 
 def contains_extra(marker):
     """Check whether a marker contains an "extra == ..." operand."""
-    if not marker:
-        return False
-    marker = _ensure_marker(marker)
-    return _markers_contains_extra(marker._markers)
+    pass
 
 
 def contains_pyversion(marker):
     """Check whether a marker contains a python_version operand."""
-
-    if not marker:
-        return False
-    marker = _ensure_marker(marker)
-    return _markers_contains_pyversion(marker._markers)
+    pass
 
 
 def _split_specifierset_str(specset_str, prefix="=="):

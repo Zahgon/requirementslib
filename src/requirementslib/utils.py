@@ -228,21 +228,6 @@ def is_installable_file(path):
     return False
 
 
-def get_dist_metadata(dist):
-    from email.parser import FeedParser
-
-    from pip._vendor.pkg_resources import DistInfoDistribution
-
-    if isinstance(dist, DistInfoDistribution) and dist.has_metadata("METADATA"):
-        metadata = dist.get_metadata("METADATA")
-    elif dist.has_metadata("PKG-INFO"):
-        metadata = dist.get_metadata("PKG-INFO")
-    else:
-        metadata = ""
-
-    feed_parser = FeedParser()
-    feed_parser.feed(metadata)
-    return feed_parser.close()
 
 
 def get_setup_paths(base_path, subdirectory=None):
@@ -438,8 +423,6 @@ def get_path(root, path, default=_UNSET):
     return cur
 
 
-def default_visit(path, key, value):
-    return key, value
 
 
 _orig_default_visit = default_visit
@@ -662,29 +645,11 @@ def merge_items(target_list, sourced=False):
     ret = None
     source_map = {}
 
-    def remerge_enter(path, key, value):
-        new_parent, new_items = dict_path_enter(path, key, value)
-        if ret and not path and key is None:
-            new_parent = ret
 
-        try:
-            cur_val = get_path(ret, path + (key,))
-        except KeyError:
-            pass
-        else:
-            new_parent = cur_val
-
-        return new_parent, new_items
-
-    def remerge_exit(path, key, old_parent, new_parent, new_items):
-        return dict_path_exit(path, key, old_parent, new_parent, new_items)
 
     for t_name, target in target_list:
         if sourced:
 
-            def remerge_visit(path, key, value):
-                source_map[path + (key,)] = t_name  # noqa: B023
-                return True
 
         else:
             remerge_visit = default_visit

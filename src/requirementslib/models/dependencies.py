@@ -9,8 +9,6 @@ from ..utils import get_package_finder, get_pip_command, prepare_pip_source_args
 CACHE_DIR = os.environ.get("PIPENV_CACHE_DIR", user_cache_dir("pipenv"))
 
 
-def is_python(section):
-    return section.startswith("[") and ":" in section
 
 
 def get_pip_options(args=None, sources=None, pip_command=None):

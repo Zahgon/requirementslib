@@ -10,20 +10,6 @@ SectionDifference = collections.namedtuple("SectionDifference", ["inthis", "inth
 FileDifference = collections.namedtuple("FileDifference", ["default", "develop"])
 
 
-def _are_pipfile_entries_equal(a, b):
-    a = {k: v for k, v in a.items() if k not in ("markers", "hashes", "hash")}
-    b = {k: v for k, v in b.items() if k not in ("markers", "hashes", "hash")}
-    if a != b:
-        return False
-    try:
-        marker_eval_a = Marker(a["markers"]).evaluate()
-    except (AttributeError, KeyError, TypeError, ValueError):
-        marker_eval_a = True
-    try:
-        marker_eval_b = Marker(b["markers"]).evaluate()
-    except (AttributeError, KeyError, TypeError, ValueError):
-        marker_eval_b = True
-    return marker_eval_a == marker_eval_b
 
 
 DEFAULT_NEWLINES = "\n"
@@ -55,11 +41,6 @@ class ProjectFile(BaseModel):
             line_ending = DEFAULT_NEWLINES
         return cls(location=location, line_ending=line_ending, model=model)
 
-    def write(self) -> None:
-        kwargs = {"encoding": "utf-8", "newline": self.line_ending}
-        with io.open(self.location, "w", **kwargs) as f:
-            if self.model:
-                self.model.dump(f)
 
     def dumps(self) -> str:
         if self.model:

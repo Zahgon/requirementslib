@@ -15,9 +15,6 @@ class MissingParameter(Exception):
         self.message = self.get_message(param)
         super(MissingParameter, self).__init__(self.message)
 
-    @classmethod
-    def get_message(cls, param):
-        return "Missing Parameter: %s" % param
 
     def show(self, param):
         print(self.message, file=sys.stderr, flush=True)
@@ -40,14 +37,6 @@ class FileCorruptException(OSError):
         self.message = self.get_message(path, backup_path=backup_path)
         super(FileCorruptException, self).__init__(self.message)
 
-    def get_message(self, path, backup_path=None):
-        message = "ERROR: Failed to load file at %s" % path
-        if backup_path:
-            msg = "it will be backed up to %s and removed" % backup_path
-        else:
-            msg = "it will be removed and replaced on the next lock."
-        message = "{0}\nYour lockfile is corrupt, {1}".format(message, msg)
-        return message
 
     def show(self):
         print(self.message, file=sys.stderr, flush=True)
@@ -58,14 +47,6 @@ class LockfileCorruptException(FileCorruptException):
         self.message = self.get_message(path, backup_path=backup_path)
         super(LockfileCorruptException, self).__init__(self.message)
 
-    def get_message(self, path, backup_path=None):
-        message = "ERROR: Failed to load lockfile at %s" % path
-        if backup_path:
-            msg = "it will be backed up to %s and removed" % backup_path
-        else:
-            msg = "it will be removed and replaced on the next lock."
-        message = "{0}\nYour lockfile is corrupt, {1}".format(message, msg)
-        return message
 
     def show(self, path, backup_path=None):
         print(self.message, file=sys.stderr, flush=True)
@@ -76,14 +57,6 @@ class PipfileCorruptException(FileCorruptException):
         self.message = self.get_message(path, backup_path=backup_path)
         super(PipfileCorruptException, self).__init__(self.message)
 
-    def get_message(self, path, backup_path=None):
-        message = "ERROR: Failed to load Pipfile at %s" % path
-        if backup_path:
-            msg = "it will be backed up to %s and removed" % backup_path
-        else:
-            msg = "it will be removed and replaced on the next lock."
-        message = "{0}\nYour Pipfile is corrupt, {1}".format(message, msg)
-        return message
 
     def show(self, path, backup_path=None):
         print(self.message, file=sys.stderr, flush=True)

@@ -235,18 +235,6 @@ def parse_extras_str(extras_str):
     return sorted(dict.fromkeys([extra.lower() for extra in extras]))
 
 
-def parse_extras_from_line(installable_line):
-    extras = []
-
-    # Extract the part within square brackets, if any
-    start = installable_line.find("[")
-    end = installable_line.find("]")
-
-    if start != -1 and end != -1 and start < end:
-        extras_str = installable_line[start + 1 : end]
-        extras = extras_str.split(",")
-
-    return extras
 
 
 def specs_to_string(specs):
@@ -547,26 +535,11 @@ def validate_path(instance, attr_, value):
         raise ValueError("Invalid path {0!r}".format(value))
 
 
-def validate_specifiers(instance, attr_, value):
-    if value == "":
-        return True
-    try:
-        SpecifierSet(value)
-    except (InvalidMarker, InvalidSpecifier):
-        raise ValueError("Invalid Specifiers {0}".format(value))
 
 
 def key_from_req(req):
     """Get an all-lowercase version of the requirement's name."""
-    if hasattr(req, "key"):
-        # from pkg_resources, such as installed dists for pip-sync
-        key = req.key
-    else:
-        # from packaging, such as install requirements from requirements.txt
-        key = req.name
-
-    key = key.replace("_", "-").lower()
-    return key
+    pass
 
 
 def _requirement_to_str_lowercase_name(requirement):
@@ -689,14 +662,7 @@ def is_pinned_requirement(ireq):
 def as_tuple(ireq):
     """Pulls out the (name: str, version:str, extras:(str)) tuple from the
     pinned InstallRequirement."""
-
-    if not is_pinned_requirement(ireq):
-        raise TypeError("Expected a pinned InstallRequirement, got {}".format(ireq))
-
-    name = key_from_req(ireq.req)
-    version = next(iter(ireq.specifier._specs))._spec[1]
-    extras = tuple(sorted(ireq.extras))
-    return name, version, extras
+    pass
 
 
 def make_install_requirement(
@@ -764,25 +730,7 @@ def expand_env_variables(line):
     the '_'
     """
 
-    def replace_with_env(match):
-        value = os.getenv(match.group(1))
-        return value if value else match.group()
 
     return re.sub(r"\$\{([A-Z0-9_]+)\}", replace_with_env, line)
 
 
-def tuple_to_dict(input_tuple):
-    result_dict = {}
-    i = 0
-    while i < len(input_tuple):
-        key = input_tuple[i]
-        i += 1
-        if i < len(input_tuple):
-            if isinstance(input_tuple[i], tuple):
-                value = tuple_to_dict(input_tuple[i])
-                i += 1
-            else:
-                value = input_tuple[i]
-                i += 1
-            result_dict[key] = value
-    return result_dict
